@@ -47,8 +47,8 @@ class BumpTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary:
             formula = Path(temporary) / "c64dev.rb"
-            original = (Path(__file__).resolve().parents[1] / "Formula/c64dev.rb").read_text()
-            formula.write_text(original)
+            self.original = (Path(__file__).resolve().parents[1] / "Formula/c64dev.rb").read_text()
+            formula.write_text(self.original)
             with patch.object(bump, "FORMULA_PATH", formula), \
                     patch.object(bump.subprocess, "check_output", side_effect=metadata), \
                     patch.object(bump.subprocess, "run", side_effect=download):
@@ -56,7 +56,6 @@ class BumpTests(unittest.TestCase):
                     bump.bump(sha)
                 finally:
                     self.result = formula.read_text()
-            self.original = original
 
     def test_bump_targets_the_ci_sha_release_not_github_latest(self):
         self.bump({"c64dev-" + SHA: COMPLETE})
@@ -66,7 +65,7 @@ class BumpTests(unittest.TestCase):
         self.assertIn('sha256 "' + DIGEST + '"', self.result)
 
     def test_missing_release_names_the_tag(self):
-        with self.assertRaisesRegex(SystemExit, f"release c64dev-{SHA} not found"):
+        with self.assertRaisesRegex(SystemExit, f"cannot read release c64dev-{SHA}: .*Not Found"):
             self.bump({})
         self.assertEqual(self.result, self.original)
 
