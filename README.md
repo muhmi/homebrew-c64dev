@@ -5,6 +5,7 @@ Homebrew tap for c64dev.
 ## Install
 
 Use the GitHub account that can read both this tap and the private source repository:
+Install the GitHub CLI and sign in with `gh auth login` before using this tap.
 
 ```sh
 gh auth setup-git

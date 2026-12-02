@@ -9,12 +9,11 @@ class C64dev < Formula
   sha256 "8e53d2c12e5dfde4a6ecbac01a3e64231d3f80af3bfc84ca674af51bf65ab789"
   license :cannot_represent
 
-  depends_on "gh" => :build
   depends_on arch: :arm64
   depends_on :macos
 
   def install
-    libexec.install "c64dev", "lib"
+    libexec.install Dir["*"]
     bin.install_symlink libexec/"c64dev"
   end
 
