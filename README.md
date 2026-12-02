@@ -9,6 +9,7 @@ Use the GitHub account that can read both this tap and the private source reposi
 ```sh
 gh auth setup-git
 brew tap muhmi/c64dev
+brew trust muhmi/c64dev
 brew install c64dev
 c64dev --version
 ```
@@ -30,5 +31,6 @@ git push
 
 ```sh
 brew uninstall c64dev
+brew untrust muhmi/c64dev
 brew untap muhmi/c64dev
 ```

@@ -11,7 +11,7 @@ class PrivateReleaseDownloadStrategy < CurlDownloadStrategy
     match = %r{\Ahttps://github.com/muhmi/c64tools/releases/download/([^/]+)/([^/]+)\z}.match(url)
     raise ArgumentError, "unexpected private release URL" unless match
 
-    command! "gh", args: ["release", "download", match[1], "--repo", "muhmi/c64tools",
+    command! HOMEBREW_PREFIX/"bin/gh", args: ["release", "download", match[1], "--repo", "muhmi/c64tools",
                           "--pattern", match[2], "--output", temporary_path.to_s],
                    env: environment, timeout: timeout
   end
