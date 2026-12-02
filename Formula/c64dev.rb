@@ -18,7 +18,7 @@ class C64dev < Formula
   end
 
   test do
-    (testpath/"proof.asm").write "* = $1000\nlda #$06\nrts\n"
+    (testpath/"proof.asm").write "* = $1000\nlda #6\nrts\n"
     system bin/"c64dev", "asm", "proof.asm", "-o", "proof.prg"
     assert_equal [0x00, 0x10, 0xa9, 0x06, 0x60], (testpath/"proof.prg").binread.bytes
     refute_match "com.apple.quarantine", shell_output("/usr/bin/xattr -lr #{libexec}")
