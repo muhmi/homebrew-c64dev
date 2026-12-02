@@ -23,17 +23,19 @@ The formula installs prebuilt release files into
 the Cellar; it does not add a quarantine attribute or request privacy access.
 Access to protected folders or optional devices remains subject to macOS consent.
 
-Maintainers refresh the formula after publication with existing GitHub authentication:
+c64tools CI refreshes the formula after it publishes a release. By hand, with
+existing GitHub authentication:
 
 ```sh
-make bump
+make bump SHA=<c64tools commit sha>
 git add Formula/c64dev.rb
 git commit -m 'c64dev: update release'
 git push
 ```
 
-`make bump` follows GitHub's designated latest release and requires a macOS
-archive with a matching GitHub asset digest. It does not choose by upload date.
+`make bump` reads the release tagged `c64dev-<sha>` and requires its macOS
+archive with a matching GitHub asset digest. It does not follow GitHub's
+designated latest release.
 
 ## Uninstall
 
