@@ -14,8 +14,4 @@ cask "c64dev" do
   depends_on arch: :arm64
 
   binary "c64dev"
-
-  postflight do
-    system_command "/usr/bin/xattr", args: ["-d", "com.apple.quarantine", "#{staged_path}/c64dev"]
-  end
 end
