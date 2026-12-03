@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 
-FORMULA_PATH = Path(__file__).resolve().parents[1] / "Formula/c64dev.rb"
+CASK_PATH = Path(__file__).resolve().parents[1] / "Casks/c64dev.rb"
 
 
 def bump(sha):
@@ -30,13 +30,12 @@ def bump(sha):
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
         if asset["digest"] != "sha256:" + digest:
             raise SystemExit(f"bump: downloaded {name} digest differs from GitHub metadata")
-    version = release["published_at"].replace("-", "").replace(":", "").replace("T", ".").rstrip("Z")
-    formula = FORMULA_PATH.read_text()
-    for field, value in (("url", asset["browser_download_url"]), ("version", version), ("sha256", digest)):
-        formula, count = re.subn(rf'^  {field} "[^"]+"', f'  {field} "{value}"', formula, flags=re.M)
+    cask = CASK_PATH.read_text()
+    for field, value in (("version", sha), ("sha256", digest)):
+        cask, count = re.subn(rf'^  {field} "[^"]+"', f'  {field} "{value}"', cask, flags=re.M)
         if count != 1:
-            raise SystemExit(f"bump: expected one {field} stanza in {FORMULA_PATH.name}")
-    FORMULA_PATH.write_text(formula)
+            raise SystemExit(f"bump: expected one {field} stanza in {CASK_PATH.name}")
+    CASK_PATH.write_text(cask)
     print(tag)
 
 

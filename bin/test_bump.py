@@ -46,22 +46,20 @@ class BumpTests(unittest.TestCase):
             Path(args[args.index("--output") + 1]).write_bytes(data)
 
         with tempfile.TemporaryDirectory() as temporary:
-            formula = Path(temporary) / "c64dev.rb"
-            self.original = (Path(__file__).resolve().parents[1] / "Formula/c64dev.rb").read_text()
-            formula.write_text(self.original)
-            with patch.object(bump, "FORMULA_PATH", formula), \
+            cask = Path(temporary) / "c64dev.rb"
+            self.original = (Path(__file__).resolve().parents[1] / "Casks/c64dev.rb").read_text()
+            cask.write_text(self.original)
+            with patch.object(bump, "CASK_PATH", cask), \
                     patch.object(bump.subprocess, "check_output", side_effect=metadata), \
                     patch.object(bump.subprocess, "run", side_effect=download):
                 try:
                     bump.bump(sha)
                 finally:
-                    self.result = formula.read_text()
+                    self.result = cask.read_text()
 
     def test_bump_targets_the_ci_sha_release_not_github_latest(self):
         self.bump({"c64dev-" + SHA: COMPLETE})
-        self.assertIn(f'url "https://github.com/muhmi/c64tools/releases/download/c64dev-{SHA}/'
-                      f'c64dev-{SHA}-aarch64-macos.tar.gz"', self.result)
-        self.assertIn('version "20261202.230752"', self.result)
+        self.assertIn(f'version "{SHA}"', self.result)
         self.assertIn('sha256 "' + DIGEST + '"', self.result)
 
     def test_missing_release_names_the_tag(self):
@@ -74,7 +72,7 @@ class BumpTests(unittest.TestCase):
             self.bump({"c64dev-" + SHA: sha_release([f"c64dev-{SHA}-x86_64-linux-gnu.tar.gz"])})
         self.assertEqual(self.result, self.original)
 
-    def test_digest_mismatch_leaves_formula_untouched(self):
+    def test_digest_mismatch_leaves_cask_untouched(self):
         with self.assertRaisesRegex(SystemExit, "digest"):
             self.bump({"c64dev-" + SHA: COMPLETE}, data=b"tampered")
         self.assertEqual(self.result, self.original)
