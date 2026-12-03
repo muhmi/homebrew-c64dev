@@ -3,10 +3,10 @@ require_relative "../lib/private_release_download_strategy"
 class C64dev < Formula
   desc "Commodore development toolchain with a headless emulator"
   homepage "https://github.com/muhmi/c64tools"
-  url "https://github.com/muhmi/c64tools/releases/download/c64dev-8c41d02b9e2da2ad45f17a11155334aaa7ba636f/c64dev-8c41d02b9e2da2ad45f17a11155334aaa7ba636f-aarch64-macos.tar.gz",
+  url "https://github.com/muhmi/c64tools/releases/download/c64dev-9cdeaf2a79ad1f86ec87b055efabbc469c57183b/c64dev-9cdeaf2a79ad1f86ec87b055efabbc469c57183b-aarch64-macos.tar.gz",
       using: PrivateReleaseDownloadStrategy
-  version "20261203.071303"
-  sha256 "cfa710286d03d7017c01e4f354814a781f76de11cbe558fed0de5cda86c37a5c"
+  version "20261203.110442"
+  sha256 "0858b85a008ad9c9d33f77ff7547d5eb3c246d8b1c4a865920ee9b3dd95cec4f"
   license :cannot_represent
 
   depends_on arch: :arm64
