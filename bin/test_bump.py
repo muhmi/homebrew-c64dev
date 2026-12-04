@@ -1,8 +1,11 @@
+import gzip
 import hashlib
 import importlib.util
+import io
 import json
 from pathlib import Path
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -12,71 +15,88 @@ bump = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(bump)
 
 SHA = "9d839f2fcf9b25b85e83320381022cc4539556df"
-DATA = b"verified native archive"
-DIGEST = hashlib.sha256(DATA).hexdigest()
+VERSION = "20261202.230752"
+BINARY = b"verified native binary"
+DIGEST = hashlib.sha256(BINARY).hexdigest()
+BASE = "https://storage.googleapis.com/hordeumvulgare-c64/c64dev/" + SHA
 
 
-def sha_release(names):
-    tag = "c64dev-" + SHA
-    return {"tag_name": tag, "published_at": "2026-12-02T23:07:52Z", "assets": [
-        {"name": name, "digest": "sha256:" + DIGEST,
-         "browser_download_url": f"https://github.com/muhmi/c64tools/releases/download/{tag}/{name}"}
-        for name in names]}
+def bottle(binary, version=VERSION):
+    stream = io.BytesIO()
+    with gzip.GzipFile(fileobj=stream, mode="wb", mtime=0) as compressed, \
+            tarfile.open(fileobj=compressed, mode="w") as archive:
+        member = tarfile.TarInfo(f"c64dev/{version}/libexec/c64dev")
+        member.size = len(binary)
+        archive.addfile(member, io.BytesIO(binary))
+    return stream.getvalue()
 
 
-# The state on 2026-12-02: GitHub's Latest was an asset-less June release
-# while the CI sha's release carried the archives.
-STALE_LATEST = {"tag_name": "c64dev-audio-fix-2e74d0c", "published_at": "2026-06-03T14:39:08Z", "assets": []}
-COMPLETE = sha_release([f"c64dev-{SHA}-{triple}.tar.gz"
-                        for triple in ("aarch64-macos", "aarch64-linux-gnu", "x86_64-linux-gnu")])
+BOTTLE = bottle(BINARY)
+SUMS = "".join(f"{DIGEST if triple == 'aarch64-macos' else 'f' * 64}  c64dev-{triple}\n"
+               for triple in ("aarch64-linux-gnu", "aarch64-macos", "x86_64-linux-gnu")).encode()
 
 
 class BumpTests(unittest.TestCase):
-    def bump(self, releases, sha=SHA, data=DATA):
-        def metadata(args, **kwargs):
-            endpoint = args[-1]
-            if endpoint == "repos/muhmi/c64tools/releases/latest":
-                return json.dumps(STALE_LATEST)
-            prefix = "repos/muhmi/c64tools/releases/tags/"
-            if endpoint.startswith(prefix) and endpoint[len(prefix):] in releases:
-                return json.dumps(releases[endpoint[len(prefix):]])
-            raise subprocess.CalledProcessError(1, args, output='{"message":"Not Found","status":"404"}')
+    def bump(self, objects, sha=SHA, date="2026-12-02T23:07:52Z"):
+        def commit(args, **kwargs):
+            if args[-1] != "repos/muhmi/c64tools/commits/" + SHA:
+                raise subprocess.CalledProcessError(1, args, output='{"message":"Not Found","status":"404"}')
+            return json.dumps({"commit": {"committer": {"date": date}}})
 
-        def download(args, **kwargs):
-            Path(args[args.index("--output") + 1]).write_bytes(data)
+        def fetch(url):
+            if url not in objects:
+                raise SystemExit(f"bump: cannot fetch {url}: HTTP Error 404")
+            return objects[url]
 
         with tempfile.TemporaryDirectory() as temporary:
             formula = Path(temporary) / "c64dev.rb"
             self.original = (Path(__file__).resolve().parents[1] / "Formula/c64dev.rb").read_text()
             formula.write_text(self.original)
             with patch.object(bump, "FORMULA_PATH", formula), \
-                    patch.object(bump.subprocess, "check_output", side_effect=metadata), \
-                    patch.object(bump.subprocess, "run", side_effect=download):
+                    patch.object(bump.subprocess, "check_output", side_effect=commit), \
+                    patch.object(bump, "fetch", side_effect=fetch):
                 try:
                     bump.bump(sha)
                 finally:
                     self.result = formula.read_text()
 
-    def test_bump_targets_the_ci_sha_release_not_github_latest(self):
-        self.bump({"c64dev-" + SHA: COMPLETE})
-        self.assertIn(f'url "https://github.com/muhmi/c64tools/releases/download/c64dev-{SHA}/'
-                      f'c64dev-{SHA}-aarch64-macos.tar.gz"', self.result)
-        self.assertIn('version "20261202.230752"', self.result)
-        self.assertIn('sha256 "' + DIGEST + '"', self.result)
+    def published(self, bottle_bytes=BOTTLE, sums=SUMS):
+        return {BASE + "/SHA256SUMS": sums, f"{BASE}/c64dev-{VERSION}.arm64_tahoe.bottle.tar.gz": bottle_bytes}
 
-    def test_missing_release_names_the_tag(self):
-        with self.assertRaisesRegex(SystemExit, f"cannot read release c64dev-{SHA}: .*Not Found"):
-            self.bump({})
+    def test_bump_points_url_version_and_bottle_at_the_release(self):
+        self.bump(self.published())
+        self.assertIn(f'url "{BASE}/c64dev-aarch64-macos"', self.result)
+        self.assertIn(f'version "{VERSION}"', self.result)
+        self.assertIn(f'sha256 "{DIGEST}"', self.result)
+        self.assertIn(f'root_url "{BASE}"', self.result)
+        self.assertIn('sha256 cellar: :any_skip_relocation, arm64_tahoe: "'
+                      + hashlib.sha256(BOTTLE).hexdigest() + '"', self.result)
+
+    def test_missing_commit_names_the_sha(self):
+        with self.assertRaisesRegex(SystemExit, "cannot read commit 0{40}: .*Not Found"):
+            self.bump({}, sha="0" * 40)
         self.assertEqual(self.result, self.original)
 
-    def test_missing_macos_asset_names_the_asset(self):
-        with self.assertRaisesRegex(SystemExit, f"has no asset c64dev-{SHA}-aarch64-macos.tar.gz"):
-            self.bump({"c64dev-" + SHA: sha_release([f"c64dev-{SHA}-x86_64-linux-gnu.tar.gz"])})
+    def test_missing_bottle_names_the_object(self):
+        objects = self.published()
+        del objects[f"{BASE}/c64dev-{VERSION}.arm64_tahoe.bottle.tar.gz"]
+        with self.assertRaisesRegex(SystemExit, f"c64dev-{VERSION}.arm64_tahoe.bottle.tar.gz"):
+            self.bump(objects)
         self.assertEqual(self.result, self.original)
 
-    def test_digest_mismatch_leaves_formula_untouched(self):
-        with self.assertRaisesRegex(SystemExit, "digest"):
-            self.bump({"c64dev-" + SHA: COMPLETE}, data=b"tampered")
+    def test_bottle_binary_must_match_the_release_manifest(self):
+        with self.assertRaisesRegex(SystemExit, "differs from SHA256SUMS"):
+            self.bump(self.published(bottle_bytes=bottle(b"tampered")))
+        self.assertEqual(self.result, self.original)
+
+    def test_bottle_must_hold_the_derived_version(self):
+        with self.assertRaisesRegex(SystemExit, "differs from SHA256SUMS"):
+            self.bump(self.published(bottle_bytes=bottle(BINARY, version="20260101.000000")))
+        self.assertEqual(self.result, self.original)
+
+    def test_commit_time_must_be_utc(self):
+        with self.assertRaisesRegex(SystemExit, "UTC committer time"):
+            self.bump(self.published(), date="2026-12-03T00:07:52+01:00")
         self.assertEqual(self.result, self.original)
 
     def test_sha_must_be_a_full_commit(self):
