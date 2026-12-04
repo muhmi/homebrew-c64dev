@@ -1,42 +1,67 @@
 import hashlib
+import io
 import json
 from pathlib import Path
 import re
 import subprocess
 import sys
-import tempfile
+import tarfile
+from urllib.request import urlopen
 
-CASK_PATH = Path(__file__).resolve().parents[1] / "Casks/c64dev.rb"
+FORMULA_PATH = Path(__file__).resolve().parents[1] / "Formula/c64dev.rb"
+BUCKET = "https://storage.googleapis.com/hordeumvulgare-c64/c64dev/"
+TAG = "arm64_tahoe"
+
+
+def fetch(url):
+    try:
+        with urlopen(url, timeout=120) as response:
+            return response.read()
+    except OSError as error:
+        raise SystemExit(f"bump: cannot fetch {url}: {error}") from error
+
+
+def release_version(sha):
+    try:
+        commit = json.loads(subprocess.check_output(["gh", "api", "repos/muhmi/c64tools/commits/" + sha], text=True))
+    except subprocess.CalledProcessError as error:
+        raise SystemExit(f"bump: cannot read commit {sha}: {error.output}") from error
+    date = commit["commit"]["committer"]["date"]
+    # Must match c64tools bin/publish-release.py release_version, which names the bottle.
+    stamp = re.fullmatch(r"(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)Z", date)
+    if not stamp:
+        raise SystemExit(f"bump: commit {sha} has no UTC committer time: {date!r}")
+    return "".join(stamp.groups()[:3]) + "." + "".join(stamp.groups()[3:])
 
 
 def bump(sha):
     if not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise SystemExit(f"bump: {sha!r} is not a full lowercase commit sha")
-    tag = "c64dev-" + sha
-    try:
-        release = json.loads(subprocess.check_output(
-            ["gh", "api", "repos/muhmi/c64tools/releases/tags/" + tag], text=True))
-    except subprocess.CalledProcessError as error:
-        raise SystemExit(f"bump: cannot read release {tag}: {error.output}") from error
-    name = f"c64dev-{sha}-aarch64-macos.tar.gz"
-    assets = [asset for asset in release["assets"] if asset["name"] == name]
-    if not assets:
-        raise SystemExit(f"bump: release {tag} has no asset {name}")
-    asset = assets[0]
-    with tempfile.TemporaryDirectory() as temporary:
-        archive = Path(temporary) / name
-        subprocess.run(["gh", "release", "download", tag, "--repo", "muhmi/c64tools",
-                        "--pattern", name, "--output", str(archive)], check=True)
-        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-        if asset["digest"] != "sha256:" + digest:
-            raise SystemExit(f"bump: downloaded {name} digest differs from GitHub metadata")
-    cask = CASK_PATH.read_text()
-    for field, value in (("version", sha), ("sha256", digest)):
-        cask, count = re.subn(rf'^  {field} "[^"]+"', f'  {field} "{value}"', cask, flags=re.M)
+    version = release_version(sha)
+    base = BUCKET + sha
+    sums = dict(reversed(line.split()) for line in fetch(base + "/SHA256SUMS").decode().splitlines())
+    digest = sums["c64dev-aarch64-macos"]
+    name = f"c64dev-{version}.{TAG}.bottle.tar.gz"
+    data = fetch(f"{base}/{name}")
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
+        try:
+            binary = archive.extractfile(f"c64dev/{version}/libexec/c64dev").read()
+        except KeyError:
+            binary = b""
+    if hashlib.sha256(binary).hexdigest() != digest:
+        raise SystemExit(f"bump: the binary in {name} differs from SHA256SUMS")
+    formula = FORMULA_PATH.read_text()
+    for pattern, value in ((r'^  url "[^"]+"', f'  url "{base}/c64dev-aarch64-macos"'),
+                           (r'^  version "[^"]+"', f'  version "{version}"'),
+                           (r'^  sha256 "[^"]+"', f'  sha256 "{digest}"'),
+                           (r'^    root_url "[^"]+"', f'    root_url "{base}"'),
+                           (rf'^    sha256 cellar: :any_skip_relocation, {TAG}: "[^"]+"',
+                            f'    sha256 cellar: :any_skip_relocation, {TAG}: "{hashlib.sha256(data).hexdigest()}"')):
+        formula, count = re.subn(pattern, value, formula, flags=re.M)
         if count != 1:
-            raise SystemExit(f"bump: expected one {field} stanza in {CASK_PATH.name}")
-    CASK_PATH.write_text(cask)
-    print(tag)
+            raise SystemExit(f"bump: expected one match of {pattern} in {FORMULA_PATH.name}")
+    FORMULA_PATH.write_text(formula)
+    print(f"c64dev {version} at {sha}")
 
 
 if __name__ == "__main__":
