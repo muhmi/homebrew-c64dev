@@ -15,7 +15,9 @@ brew install muhmi/c64dev/c64dev
 c64dev --version
 ```
 
-The fully qualified name taps `muhmi/c64dev` and trusts the formula. Homebrew
+The fully qualified name taps `muhmi/c64dev` and trusts the formula; in a
+terminal Homebrew first asks `Do you want to proceed with the trust change?
+[y/n]`, answered with a single `y`. Homebrew
 pours the prebuilt Apple Silicon bottle from the public c64dev release bucket,
 so no Command Line Tools, Xcode or GitHub token are needed and the binary
 carries no quarantine attribute. Access to protected folders or optional
