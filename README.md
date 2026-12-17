@@ -2,6 +2,8 @@
 
 Homebrew tap for c64dev.
 
+**Artists:** start with [c64dev for artists](docs/artists.md).
+
 ## Install
 
 The tap is private, so git must be able to clone it, for example through the
