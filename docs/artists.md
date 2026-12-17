@@ -49,9 +49,8 @@ gh repo clone muhmi/PROJECT
 cd PROJECT && ./c64devw
 ```
 
-The first time it says `c64dev: fetching pinned …` while it downloads. The
-c64dev workbench window then opens with the C64 screen; pick the full demo or
-a part to build and play it.
+The first time it says `c64dev: fetching pinned …` while it downloads. Then
+the c64dev workbench window opens on the project.
 
 Next time: open Terminal, `cd PROJECT && ./c64devw`.
 
