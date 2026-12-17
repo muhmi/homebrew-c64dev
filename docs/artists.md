@@ -40,6 +40,10 @@ gh auth setup-git
 brew install muhmi/c64dev/c64dev
 ```
 
+It says **Homebrew will trust and load this formula** and asks
+**Do you want to proceed with the trust change? [y/n]**: press **y** (no
+Return needed).
+
 ## 4. Get the project and open it
 
 Replace `PROJECT` with the project name Roope sent you.
@@ -50,7 +54,9 @@ cd PROJECT && ./c64devw
 ```
 
 The first time it says `c64dev: fetching pinned …` while it downloads. Then
-the c64dev workbench window opens on the project.
+the c64dev workbench window opens. Click **Preview demo** and wait
+while it builds; the C64 monitor then says **Full demo**. Click **Play** to
+watch it (the button turns into **Pause**).
 
 Next time: open Terminal, `cd PROJECT && ./c64devw`.
 
@@ -65,9 +71,10 @@ cd PROJECT && git pull
 
 - **"You are not logged into any GitHub hosts"** or **"could not read
   Username for 'https://github.com'"**: do step 2.
-- **"Repository not found"** or **"Could not resolve to a Repository"**: your
-  GitHub account has no access yet. Ask Roope for an invite, accept it from
-  the email, and try again.
+- **"remote: Repository not found."** (from `brew install`) or
+  **"GraphQL: Could not resolve to a Repository with the name 'muhmi/…'"**
+  (from `gh repo clone`): your GitHub account has no access yet. Ask Roope for
+  an invite, accept it from the email, and try again.
 - **"The arm64 architecture is required"**: this is an Intel Mac; c64dev
   does not run on it.
 - **"does not run on macOS versions older than Tahoe"**: update macOS in
@@ -76,3 +83,5 @@ cd PROJECT && git pull
   internet. Connect and run `./c64devw` again.
 - **"command not found: brew"**: finish step 1's Next steps, then reopen
   Terminal.
+- **Anything else**: send Roope the whole Terminal text, from the command you
+  pasted to the end.
