@@ -14,7 +14,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: scope
+        uses: muhmi/github-workflows/actions/docs-scope@51f7a6cafa2fca1640d30fcfe00063ae15ed6748
       - name: actionlint
+        if: steps.scope.outputs.code == 'true'
         env:
           VERSION: 1.7.12
           SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
