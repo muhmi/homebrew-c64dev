@@ -4,8 +4,9 @@ From nothing to a playing project on your Mac. Open the **Terminal** app,
 paste each grey box, press Return and wait for it to finish before the next.
 
 You need a Mac with an Apple chip (M1 or newer) on macOS Tahoe or newer
-(Apple menu → About This Mac), an internet connection, and a GitHub account that Roope
-(muhmi on GitHub) has invited to the project.
+(Apple menu → About This Mac) and an internet connection. Installing c64dev
+needs no GitHub account; opening the project in step 4 needs a GitHub account
+that Roope (muhmi on GitHub) has invited to it.
 
 ## 1. Install Homebrew
 
@@ -19,7 +20,17 @@ click Install. When it says **Installation successful!**, it lists
 **Next steps**: paste the three lines under "add Homebrew to your PATH", then
 close Terminal and open it again.
 
-## 2. Sign in to GitHub
+## 2. Install c64dev
+
+```sh
+brew install muhmi/c64dev/c64dev
+```
+
+It says **Homebrew will trust and load this formula** and asks
+**Do you want to proceed with the trust change? [y/n]**: press **y** (no
+Return needed).
+
+## 3. Sign in to GitHub
 
 ```sh
 brew install gh
@@ -33,16 +44,6 @@ Terminal then says **Logged in as** your name. Then:
 ```sh
 gh auth setup-git
 ```
-
-## 3. Install c64dev
-
-```sh
-brew install muhmi/c64dev/c64dev
-```
-
-It says **Homebrew will trust and load this formula** and asks
-**Do you want to proceed with the trust change? [y/n]**: press **y** (no
-Return needed).
 
 ## 4. Get the project and open it
 
@@ -70,10 +71,10 @@ cd PROJECT && git pull
 ## If something goes wrong
 
 - **"You are not logged into any GitHub hosts"** or **"could not read
-  Username for 'https://github.com'"**: do step 2.
-- **"remote: Repository not found."** (from `brew install`) or
-  **"GraphQL: Could not resolve to a Repository with the name 'muhmi/…'"**
-  (from `gh repo clone`): your GitHub account has no access yet. Ask Roope for
+  Username for 'https://github.com'"**: do step 3.
+- **"GraphQL: Could not resolve to a Repository with the name 'muhmi/…'"**
+  (from `gh repo clone`): your GitHub account has no access to the project
+  yet. Ask Roope for
   an invite, accept it from the email, and try again.
 - **"The arm64 architecture is required"**: this is an Intel Mac; c64dev
   does not run on it.
