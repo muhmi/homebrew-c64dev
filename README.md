@@ -6,11 +6,10 @@ Homebrew tap for c64dev.
 
 ## Install
 
-The tap is private, so git must be able to clone it, for example through the
-GitHub CLI signed in with an account that can read this tap:
+The tap is public; no GitHub account or token is needed. Apple Silicon macOS
+Tahoe or newer:
 
 ```sh
-gh auth setup-git
 brew install muhmi/c64dev/c64dev
 c64dev --version
 ```
