@@ -1,6 +1,6 @@
 # homebrew-c64dev
 
-Homebrew tap for c64dev.
+Homebrew tap for c64dev, installable without a GitHub account.
 
 **Artists:** start with [c64dev for artists](docs/artists.md).
 
@@ -24,6 +24,15 @@ devices remains subject to macOS consent.
 
 `c64dev update` moves the launcher's `current` release between `brew upgrade`
 runs; `brew upgrade c64dev` replaces the launcher itself.
+
+## vice-gsync
+
+The vice-gsync emulator has its own public tap,
+[muhmi/homebrew-vice-gsync](https://github.com/muhmi/homebrew-vice-gsync):
+
+```sh
+brew install muhmi/vice-gsync/vice-gsync
+```
 
 ## Release
 
