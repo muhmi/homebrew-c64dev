@@ -6,6 +6,55 @@ on:
 permissions:
   contents: read
   id-token: write
+defaults:
+  run:
+    shell: bash
 jobs:
   backup:
-    uses: muhmi/github-workflows/.github/workflows/repo-backup.yml@16f546a4360af7ba40f7e0af94f321427e88e06b
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BUCKET: hordeumvulgare-repo-backups
+    steps:
+      - name: Bundle every ref
+        id: bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="${GITHUB_REPOSITORY#*/}"
+          ts="$(date -u +%Y%m%dT%H%M%SZ)"
+          git clone --mirror "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" mirror.git
+          if git -C mirror.git grep -q 'filter=lfs' HEAD -- ':(glob)**/.gitattributes'; then
+            echo "::error::${GITHUB_REPOSITORY} uses Git LFS; a bundle would hold only LFS pointers."
+            exit 1
+          fi
+          git -C mirror.git bundle create "../${repo}.bundle" --all
+          git -C mirror.git bundle verify "../${repo}.bundle"
+          sha256sum "${repo}.bundle" > "${repo}.bundle.sha256"
+          echo "repo=${repo}" >> "$GITHUB_OUTPUT"
+          echo "ts=${ts}" >> "$GITHUB_OUTPUT"
+      - id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          token_format: access_token
+          workload_identity_provider: projects/581502748730/locations/global/workloadIdentityPools/github-actions/providers/github-actions
+          service_account: repo-backup-uploader@mac-mini-home-4020.iam.gserviceaccount.com
+      - name: Upload
+        env:
+          REPO: ${{ steps.bundle.outputs.repo }}
+          TS: ${{ steps.bundle.outputs.ts }}
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        # The uploader holds only objectCreator. gcloud storage cp GETs the destination
+        # first (403); a JSON API insert with ifGenerationMatch=0 needs only create.
+        # Ref: https://cloud.google.com/storage/docs/request-preconditions
+        run: |
+          tiers=(daily)
+          if [ "${TS:6:2}" = 01 ]; then tiers+=(monthly); fi
+          for tier in "${tiers[@]}"; do
+            for f in "${REPO}.bundle" "${REPO}.bundle.sha256"; do
+              name="${tier}/${REPO}/${TS}/${f}"
+              curl -sS --fail-with-body --retry 3 -w '\n' -X POST --upload-file "$f" \
+                -H "Authorization: Bearer ${TOKEN}" -H "Content-Type: application/octet-stream" \
+                "https://storage.googleapis.com/upload/storage/v1/b/${BUCKET}/o?uploadType=media&ifGenerationMatch=0&name=${name//\//%2F}"
+            done
+          done

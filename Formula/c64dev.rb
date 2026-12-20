@@ -1,6 +1,6 @@
 class C64dev < Formula
   desc "Commodore development toolchain with a headless emulator"
-  homepage "https://github.com/muhmi/c64tools"
+  homepage "https://github.com/muhmi/homebrew-c64dev"
   url "https://storage.googleapis.com/hordeumvulgare-c64/c64dev/ecf96bd80b2dbc5e37904880dd7d683cc1beb092/c64dev-aarch64-macos"
   version "20261220.144515"
   sha256 "a8cc9eafcdb9f01c2ba1be920cd2827927638fa6841f46173d2bbb1632c28c97"
