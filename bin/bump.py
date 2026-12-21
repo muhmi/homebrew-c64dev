@@ -8,7 +8,10 @@ import sys
 import tarfile
 from urllib.request import urlopen
 
-FORMULA_PATH = Path(__file__).resolve().parents[1] / "Formula/c64dev.rb"
+ROOT = Path(__file__).resolve().parents[1]
+FORMULA_PATH = ROOT / "Formula/c64dev.rb"
+DOC_PATHS = [ROOT / "README.md", ROOT / "docs/artists.md"]
+MINIMUM = re.compile(r"(<!-- macos-minimum -->)[^<]*(<!-- /macos-minimum -->)")
 BUCKET = "https://storage.googleapis.com/hordeumvulgare-c64/c64dev/"
 TAG = "arm64_tahoe"
 
@@ -34,6 +37,17 @@ def release_version(sha):
     return "".join(stamp.groups()[:3]) + "." + "".join(stamp.groups()[3:])
 
 
+def macos_minimum(sha):
+    try:
+        text = subprocess.check_output(["gh", "api", "-H", "Accept: application/vnd.github.raw",
+                                        "repos/muhmi/c64tools/contents/.macos-deployment-target?ref=" + sha], text=True)
+    except subprocess.CalledProcessError as error:
+        raise SystemExit(f"bump: cannot read .macos-deployment-target at {sha}: {error.output}") from error
+    if not re.fullmatch(r"\d+(\.\d+){1,2}\n?", text):
+        raise SystemExit(f"bump: .macos-deployment-target at {sha} is not a macOS version: {text!r}")
+    return text.strip()
+
+
 def bump(sha):
     if not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise SystemExit(f"bump: {sha!r} is not a full lowercase commit sha")
@@ -50,6 +64,13 @@ def bump(sha):
             binary = b""
     if hashlib.sha256(binary).hexdigest() != digest:
         raise SystemExit(f"bump: the binary in {name} differs from SHA256SUMS")
+    minimum = macos_minimum(sha)
+    docs = {}
+    for path in DOC_PATHS:
+        text, count = MINIMUM.subn(rf"\g<1>{minimum}\g<2>", path.read_text())
+        if count == 0:
+            raise SystemExit(f"bump: no macos-minimum marker in {path.name}")
+        docs[path] = text
     formula = FORMULA_PATH.read_text()
     for pattern, value in ((r'^  url "[^"]+"', f'  url "{base}/c64dev-aarch64-macos"'),
                            (r'^  version "[^"]+"', f'  version "{version}"'),
@@ -61,6 +82,8 @@ def bump(sha):
         if count != 1:
             raise SystemExit(f"bump: expected one match of {pattern} in {FORMULA_PATH.name}")
     FORMULA_PATH.write_text(formula)
+    for path, text in docs.items():
+        path.write_text(text)
     print(f"c64dev {version} at {sha}")
 
 

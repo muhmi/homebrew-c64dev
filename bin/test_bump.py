@@ -37,28 +37,36 @@ SUMS = "".join(f"{DIGEST if triple == 'aarch64-macos' else 'f' * 64}  c64dev-{tr
 
 
 class BumpTests(unittest.TestCase):
-    def bump(self, objects, sha=SHA, date="2026-12-02T23:07:52Z"):
-        def commit(args, **kwargs):
-            if args[-1] != "repos/muhmi/c64tools/commits/" + SHA:
-                raise subprocess.CalledProcessError(1, args, output='{"message":"Not Found","status":"404"}')
-            return json.dumps({"commit": {"committer": {"date": date}}})
+    def bump(self, objects, sha=SHA, date="2026-12-02T23:07:52Z", minimum="26.6\n"):
+        def api(args, **kwargs):
+            if args[-1] == "repos/muhmi/c64tools/commits/" + SHA:
+                return json.dumps({"commit": {"committer": {"date": date}}})
+            if args[-1] == "repos/muhmi/c64tools/contents/.macos-deployment-target?ref=" + SHA and minimum is not None:
+                return minimum
+            raise subprocess.CalledProcessError(1, args, output='{"message":"Not Found","status":"404"}')
 
         def fetch(url):
             if url not in objects:
                 raise SystemExit(f"bump: cannot fetch {url}: HTTP Error 404")
             return objects[url]
 
+        root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as temporary:
             formula = Path(temporary) / "c64dev.rb"
-            self.original = (Path(__file__).resolve().parents[1] / "Formula/c64dev.rb").read_text()
+            self.original = (root / "Formula/c64dev.rb").read_text()
             formula.write_text(self.original)
-            with patch.object(bump, "FORMULA_PATH", formula), \
-                    patch.object(bump.subprocess, "check_output", side_effect=commit), \
+            docs = [Path(temporary) / doc.name for doc in bump.DOC_PATHS]
+            self.original_docs = [doc.read_text() for doc in bump.DOC_PATHS]
+            for doc, text in zip(docs, self.original_docs):
+                doc.write_text(text)
+            with patch.object(bump, "FORMULA_PATH", formula), patch.object(bump, "DOC_PATHS", docs), \
+                    patch.object(bump.subprocess, "check_output", side_effect=api), \
                     patch.object(bump, "fetch", side_effect=fetch):
                 try:
                     bump.bump(sha)
                 finally:
                     self.result = formula.read_text()
+                    self.docs = [doc.read_text() for doc in docs]
 
     def published(self, bottle_bytes=BOTTLE, sums=SUMS):
         return {BASE + "/SHA256SUMS": sums, f"{BASE}/c64dev-{VERSION}.arm64_tahoe.bottle.tar.gz": bottle_bytes}
@@ -71,6 +79,25 @@ class BumpTests(unittest.TestCase):
         self.assertIn(f'root_url "{BASE}"', self.result)
         self.assertIn('sha256 cellar: :any_skip_relocation, arm64_tahoe: "'
                       + hashlib.sha256(BOTTLE).hexdigest() + '"', self.result)
+
+    def test_bump_writes_the_release_macos_minimum_into_every_doc(self):
+        self.bump(self.published(), minimum="26.6\n")
+        for original, doc in zip(self.original_docs, self.docs):
+            self.assertIn("<!-- macos-minimum -->26.6<!-- /macos-minimum -->", doc)
+            self.assertEqual(doc.count("<!-- macos-minimum -->"), original.count("<!-- macos-minimum -->"))
+            self.assertNotIn("26.5", doc)
+
+    def test_unreadable_macos_minimum_names_the_sha(self):
+        with self.assertRaisesRegex(SystemExit, f"cannot read .macos-deployment-target at {SHA}"):
+            self.bump(self.published(), minimum=None)
+        self.assertEqual(self.result, self.original)
+        self.assertEqual(self.docs, self.original_docs)
+
+    def test_macos_minimum_must_be_a_version(self):
+        with self.assertRaisesRegex(SystemExit, "is not a macOS version"):
+            self.bump(self.published(), minimum="tahoe\n")
+        self.assertEqual(self.result, self.original)
+        self.assertEqual(self.docs, self.original_docs)
 
     def test_missing_commit_names_the_sha(self):
         with self.assertRaisesRegex(SystemExit, "cannot read commit 0{40}: .*Not Found"):

@@ -6,17 +6,17 @@ Homebrew tap for c64dev, installable without a GitHub account.
 
 ## Install
 
-The tap is public; no GitHub account or token is needed. Apple Silicon macOS
-Tahoe or newer:
+The tap is public; no GitHub account or token is needed. Apple Silicon, macOS
+<!-- macos-minimum -->26.5.1<!-- /macos-minimum --> or newer:
 
 ```sh
-brew install muhmi/c64dev/c64dev
+brew install --yes muhmi/c64dev/c64dev
 c64dev --version
 ```
 
-The fully qualified name taps `muhmi/c64dev` and trusts the formula; in a
-terminal Homebrew first asks `Do you want to proceed with the trust change?
-[y/n]`, answered with a single `y`. Homebrew
+The fully qualified name taps `muhmi/c64dev` and trusts the formula. Without
+`--yes`, Homebrew first asks `Do you want to proceed with the trust change?
+[y/n]` in a terminal. Homebrew
 pours the prebuilt Apple Silicon bottle from the public c64dev release bucket,
 so no Command Line Tools, Xcode or GitHub token are needed and the binary
 carries no quarantine attribute. Access to protected folders or optional
@@ -41,14 +41,16 @@ By hand, with `gh` authentication that can read muhmi/c64tools:
 
 ```sh
 make bump SHA=<c64tools commit sha>
-git add Formula/c64dev.rb
+git add Formula/c64dev.rb README.md docs/artists.md
 git commit -m 'c64dev: update release'
 git push
 ```
 
 `make bump` takes the version from the commit's UTC committer time, reads that
 release's `SHA256SUMS` and bottle from the bucket, and refuses a bottle whose
-binary differs from the manifest.
+binary differs from the manifest. It also writes the minimum macOS from that
+commit's `.macos-deployment-target` into every `macos-minimum` marker in the
+docs.
 
 ## Uninstall
 
