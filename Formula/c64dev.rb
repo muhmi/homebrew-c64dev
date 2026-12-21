@@ -1,14 +1,14 @@
 class C64dev < Formula
   desc "Commodore development toolchain with a headless emulator"
   homepage "https://github.com/muhmi/homebrew-c64dev"
-  url "https://storage.googleapis.com/hordeumvulgare-c64/c64dev/cb6c924f9baf74fce69d927ae681a45875c63afc/c64dev-aarch64-macos"
-  version "20261221.041111"
-  sha256 "3af5ac7193c86da8abb3e471805f0df32e43990a7280ae299e91d6da58ce150e"
+  url "https://storage.googleapis.com/hordeumvulgare-c64/c64dev/a0a2eaad3e29860243649df77bf9d76d02b2bce7/c64dev-aarch64-macos"
+  version "20261221.111903"
+  sha256 "3922e21643aaafd45eb8e8f016aba2d7767e83f472b0c04ad81d5012114c16c4"
   license :cannot_represent
 
   bottle do
-    root_url "https://storage.googleapis.com/hordeumvulgare-c64/c64dev/cb6c924f9baf74fce69d927ae681a45875c63afc"
-    sha256 cellar: :any_skip_relocation, arm64_tahoe: "d5843d28861bcde641a1ecbc5489b8e6aee6de999c212aff9674944033d4e828"
+    root_url "https://storage.googleapis.com/hordeumvulgare-c64/c64dev/a0a2eaad3e29860243649df77bf9d76d02b2bce7"
+    sha256 cellar: :any_skip_relocation, arm64_tahoe: "9c2c448fe698341684e675eb7677395a8a986a59093ec86d5bb2c8a724e5ba43"
   end
 
   depends_on arch: :arm64
