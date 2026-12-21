@@ -3,7 +3,7 @@
 From nothing to a playing project on your Mac. Open the **Terminal** app,
 paste each grey box, press Return and wait for it to finish before the next.
 
-You need a Mac with an Apple chip (M1 or newer) on macOS 26.5.1 or newer
+You need a Mac with an Apple chip (M1 or newer) on macOS <!-- macos-minimum -->26.5.1<!-- /macos-minimum --> or newer
 (Apple menu → About This Mac) and an internet connection. Installing c64dev
 needs no GitHub account; opening the project in step 4 needs a GitHub account
 that Roope (muhmi on GitHub) has invited to it.
@@ -71,8 +71,8 @@ cd PROJECT && git pull
 - **"The arm64 architecture is required"**: this is an Intel Mac; c64dev
   does not run on it.
 - **"does not run on macOS versions older than Tahoe"**, or c64dev fails
-  to start on macOS 26.0–26.5: update macOS to 26.5.1 or newer in System
-  Settings → General → Software Update.
+  to start on an older Tahoe release: update macOS to <!-- macos-minimum -->26.5.1<!-- /macos-minimum --> or newer
+  in System Settings → General → Software Update.
 - **"c64dev: download failed"**: the first run of each project needs the
   internet. Connect and run `./c64devw` again.
 - **"command not found: brew"**: finish step 1's Next steps, then reopen

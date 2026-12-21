@@ -7,7 +7,7 @@ Homebrew tap for c64dev, installable without a GitHub account.
 ## Install
 
 The tap is public; no GitHub account or token is needed. Apple Silicon, macOS
-26.5.1 or newer:
+<!-- macos-minimum -->26.5.1<!-- /macos-minimum --> or newer:
 
 ```sh
 brew install --yes muhmi/c64dev/c64dev
@@ -41,14 +41,16 @@ By hand, with `gh` authentication that can read muhmi/c64tools:
 
 ```sh
 make bump SHA=<c64tools commit sha>
-git add Formula/c64dev.rb
+git add Formula/c64dev.rb README.md docs/artists.md
 git commit -m 'c64dev: update release'
 git push
 ```
 
 `make bump` takes the version from the commit's UTC committer time, reads that
 release's `SHA256SUMS` and bottle from the bucket, and refuses a bottle whose
-binary differs from the manifest.
+binary differs from the manifest. It also writes the minimum macOS from that
+commit's `.macos-deployment-target` into every `macos-minimum` marker in the
+docs.
 
 ## Uninstall
 
