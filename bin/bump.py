@@ -41,14 +41,12 @@ def release_metadata(base):
 
     try:
         metadata = json.loads(fetch(base + "/release-metadata.json"), object_pairs_hook=unique_fields)
-    except (ValueError, UnicodeDecodeError) as error:
+    except ValueError as error:
         raise SystemExit(f"bump: invalid release metadata: {error}") from error
-    if (not isinstance(metadata, dict) or set(metadata) != {"bottle_tag", "minimum_macos"} or
-            not isinstance(metadata["minimum_macos"], str) or
-            not re.fullmatch(r"[a-z]+(?:_[a-z]+)*", metadata["minimum_macos"]) or
-            metadata["bottle_tag"] != "arm64_" + metadata["minimum_macos"]):
-        raise SystemExit("bump: invalid release metadata: expected matching bottle_tag and minimum_macos release")
-    return metadata
+    if (not isinstance(metadata, dict) or set(metadata) != {"macos_release"} or
+            not re.fullmatch(r"[a-z]+(?:_[a-z]+)*", str(metadata["macos_release"]))):
+        raise SystemExit("bump: invalid release metadata: expected a macos_release symbol")
+    return metadata["macos_release"]
 
 
 def bump(sha):
@@ -56,8 +54,8 @@ def bump(sha):
         raise SystemExit(f"bump: {sha!r} is not a full lowercase commit sha")
     version = release_version(sha)
     base = BUCKET + sha
-    metadata = release_metadata(base)
-    tag = metadata["bottle_tag"]
+    macos = release_metadata(base)
+    tag = "arm64_" + macos
     sums = dict(reversed(line.split()) for line in fetch(base + "/SHA256SUMS").decode().splitlines())
     digest = sums["c64dev-aarch64-macos"]
     name = f"c64dev-{version}.{tag}.bottle.tar.gz"
@@ -77,7 +75,7 @@ def bump(sha):
                            (r'^    sha256 cellar: :any_skip_relocation, [a-z0-9_]+: "[^"]+"',
                             f'    sha256 cellar: :any_skip_relocation, {tag}: "{hashlib.sha256(data).hexdigest()}"'),
                            (r'^  depends_on macos: :[a-z_]+$',
-                            f'  depends_on macos: :{metadata["minimum_macos"]}')):
+                            f'  depends_on macos: :{macos}')):
         formula, count = re.subn(pattern, value, formula, flags=re.M)
         if count != 1:
             raise SystemExit(f"bump: expected one match of {pattern} in {FORMULA_PATH.name}")

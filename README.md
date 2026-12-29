@@ -49,6 +49,8 @@ git push
 `make bump` takes the version from the commit's UTC committer time, reads that
 release's `SHA256SUMS` and bottle from the bucket, and refuses a bottle whose
 binary differs from the manifest.
+Its `release-metadata.json` supplies the macOS release for both the bottle tag
+and `depends_on macos`.
 
 ## Uninstall
 
