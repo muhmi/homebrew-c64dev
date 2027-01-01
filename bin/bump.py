@@ -10,7 +10,6 @@ from urllib.request import urlopen
 
 FORMULA_PATH = Path(__file__).resolve().parents[1] / "Formula/c64dev.rb"
 BUCKET = "https://storage.googleapis.com/hordeumvulgare-c64/c64dev/"
-TAG = "arm64_tahoe"
 
 
 def fetch(url):
@@ -34,14 +33,32 @@ def release_version(sha):
     return "".join(stamp.groups()[:3]) + "." + "".join(stamp.groups()[3:])
 
 
+def release_metadata(base):
+    def unique_fields(pairs):
+        if len(dict(pairs)) != len(pairs):
+            raise ValueError("duplicate field")
+        return dict(pairs)
+
+    try:
+        metadata = json.loads(fetch(base + "/release-metadata.json"), object_pairs_hook=unique_fields)
+    except ValueError as error:
+        raise SystemExit(f"bump: invalid release metadata: {error}") from error
+    if (not isinstance(metadata, dict) or set(metadata) != {"macos_release"} or
+            not re.fullmatch(r"[a-z]+(?:_[a-z]+)*", str(metadata["macos_release"]))):
+        raise SystemExit("bump: invalid release metadata: expected a macos_release symbol")
+    return metadata["macos_release"]
+
+
 def bump(sha):
     if not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise SystemExit(f"bump: {sha!r} is not a full lowercase commit sha")
     version = release_version(sha)
     base = BUCKET + sha
+    macos = release_metadata(base)
+    tag = "arm64_" + macos
     sums = dict(reversed(line.split()) for line in fetch(base + "/SHA256SUMS").decode().splitlines())
     digest = sums["c64dev-aarch64-macos"]
-    name = f"c64dev-{version}.{TAG}.bottle.tar.gz"
+    name = f"c64dev-{version}.{tag}.bottle.tar.gz"
     data = fetch(f"{base}/{name}")
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
         try:
@@ -55,8 +72,10 @@ def bump(sha):
                            (r'^  version "[^"]+"', f'  version "{version}"'),
                            (r'^  sha256 "[^"]+"', f'  sha256 "{digest}"'),
                            (r'^    root_url "[^"]+"', f'    root_url "{base}"'),
-                           (rf'^    sha256 cellar: :any_skip_relocation, {TAG}: "[^"]+"',
-                            f'    sha256 cellar: :any_skip_relocation, {TAG}: "{hashlib.sha256(data).hexdigest()}"')):
+                           (r'^    sha256 cellar: :any_skip_relocation, [a-z0-9_]+: "[^"]+"',
+                            f'    sha256 cellar: :any_skip_relocation, {tag}: "{hashlib.sha256(data).hexdigest()}"'),
+                           (r'^  depends_on macos: :[a-z_]+$',
+                            f'  depends_on macos: :{macos}')):
         formula, count = re.subn(pattern, value, formula, flags=re.M)
         if count != 1:
             raise SystemExit(f"bump: expected one match of {pattern} in {FORMULA_PATH.name}")

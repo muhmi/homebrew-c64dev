@@ -60,8 +60,9 @@ class BumpTests(unittest.TestCase):
                 finally:
                     self.result = formula.read_text()
 
-    def published(self, bottle_bytes=BOTTLE, sums=SUMS):
-        return {BASE + "/SHA256SUMS": sums, f"{BASE}/c64dev-{VERSION}.arm64_tahoe.bottle.tar.gz": bottle_bytes}
+    def published(self, bottle_bytes=BOTTLE, sums=SUMS, macos="tahoe"):
+        return {BASE + "/SHA256SUMS": sums, f"{BASE}/c64dev-{VERSION}.arm64_{macos}.bottle.tar.gz": bottle_bytes,
+                BASE + "/release-metadata.json": json.dumps({"macos_release": macos}).encode()}
 
     def test_bump_points_url_version_and_bottle_at_the_release(self):
         self.bump(self.published())
@@ -70,7 +71,32 @@ class BumpTests(unittest.TestCase):
         self.assertIn(f'sha256 "{DIGEST}"', self.result)
         self.assertIn(f'root_url "{BASE}"', self.result)
         self.assertIn('sha256 cellar: :any_skip_relocation, arm64_tahoe: "'
+                       + hashlib.sha256(BOTTLE).hexdigest() + '"', self.result)
+
+    def test_alternate_major_updates_bottle_tag_and_minimum_together(self):
+        self.bump(self.published(macos="sequoia"))
+        self.assertIn('sha256 cellar: :any_skip_relocation, arm64_sequoia: "'
                       + hashlib.sha256(BOTTLE).hexdigest() + '"', self.result)
+        self.assertIn('depends_on macos: :sequoia', self.result)
+        self.assertNotIn('tahoe', self.result)
+
+    def test_missing_metadata_refuses_before_writing(self):
+        objects = self.published()
+        del objects[BASE + "/release-metadata.json"]
+        with self.assertRaisesRegex(SystemExit, "release-metadata.json"):
+            self.bump(objects)
+        self.assertEqual(self.result, self.original)
+
+    def test_malformed_metadata_refuses_before_writing(self):
+        for data in (b"not json", b"[]", b"{}", b'{"macos_release": 26}',
+                     b'{"macos_release": "../tahoe"}', b'{"macos_release": "tahoe", "extra": 1}',
+                     b'{"macos_release": "sequoia", "macos_release": "tahoe"}'):
+            with self.subTest(data=data):
+                objects = self.published()
+                objects[BASE + "/release-metadata.json"] = data
+                with self.assertRaisesRegex(SystemExit, "release metadata"):
+                    self.bump(objects)
+                self.assertEqual(self.result, self.original)
 
     def test_missing_commit_names_the_sha(self):
         with self.assertRaisesRegex(SystemExit, "cannot read commit 0{40}: .*Not Found"):
