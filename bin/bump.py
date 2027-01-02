@@ -43,10 +43,13 @@ def release_metadata(base):
         metadata = json.loads(fetch(base + "/release-metadata.json"), object_pairs_hook=unique_fields)
     except ValueError as error:
         raise SystemExit(f"bump: invalid release metadata: {error}") from error
-    if (not isinstance(metadata, dict) or set(metadata) != {"macos_release"} or
-            not re.fullmatch(r"[a-z]+(?:_[a-z]+)*", str(metadata["macos_release"]))):
-        raise SystemExit("bump: invalid release metadata: expected a macos_release symbol")
-    return metadata["macos_release"]
+    if (not isinstance(metadata, dict) or set(metadata) != {"macos_release", "macos_minimum"} or
+            not isinstance(metadata["macos_release"], str) or
+            not re.fullmatch(r"[a-z]+(?:_[a-z]+)*", metadata["macos_release"]) or
+            not isinstance(metadata["macos_minimum"], str) or
+            not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", metadata["macos_minimum"])):
+        raise SystemExit("bump: invalid release metadata: expected macos_release and full macos_minimum")
+    return metadata
 
 
 def bump(sha):
@@ -54,7 +57,8 @@ def bump(sha):
         raise SystemExit(f"bump: {sha!r} is not a full lowercase commit sha")
     version = release_version(sha)
     base = BUCKET + sha
-    macos = release_metadata(base)
+    metadata = release_metadata(base)
+    macos = metadata["macos_release"]
     tag = "arm64_" + macos
     sums = dict(reversed(line.split()) for line in fetch(base + "/SHA256SUMS").decode().splitlines())
     digest = sums["c64dev-aarch64-macos"]
@@ -69,6 +73,8 @@ def bump(sha):
         raise SystemExit(f"bump: the binary in {name} differs from SHA256SUMS")
     formula = FORMULA_PATH.read_text()
     for pattern, value in ((r'^  url "[^"]+"', f'  url "{base}/c64dev-aarch64-macos"'),
+                           (r'^  MINIMUM = "[^"]+"\.freeze$',
+                            f'  MINIMUM = "{metadata["macos_minimum"]}".freeze'),
                            (r'^  version "[^"]+"', f'  version "{version}"'),
                            (r'^  sha256 "[^"]+"', f'  sha256 "{digest}"'),
                            (r'^    root_url "[^"]+"', f'    root_url "{base}"'),

@@ -1,3 +1,17 @@
+class C64devMacOSRequirement < Requirement
+  MINIMUM = "26.5.1".freeze
+
+  fatal true
+
+  satisfy(build_env: false) do
+    OS.mac? && Version.new(OS::Mac.full_version.to_s) >= Version.new(MINIMUM)
+  end
+
+  def message
+    "c64dev requires macOS #{MINIMUM} or newer; this host runs #{OS::Mac.full_version}."
+  end
+end
+
 class C64dev < Formula
   desc "Commodore development toolchain with a headless emulator"
   homepage "https://github.com/muhmi/homebrew-c64dev"
@@ -12,6 +26,7 @@ class C64dev < Formula
   end
 
   depends_on arch: :arm64
+  depends_on C64devMacOSRequirement
   depends_on macos: :tahoe
 
   def install
