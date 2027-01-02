@@ -6,8 +6,8 @@ Homebrew tap for c64dev, installable without a GitHub account.
 
 ## Install
 
-The tap is public; no GitHub account or token is needed. Apple Silicon macOS
-meeting the formula's full minimum version:
+The tap is public; no GitHub account or token is needed. Requires Apple Silicon
+and macOS <!-- macos-minimum -->26.5.1<!-- /macos-minimum --> or newer:
 
 ```sh
 brew install muhmi/c64dev/c64dev
@@ -41,7 +41,7 @@ By hand, with `gh` authentication that can read muhmi/c64tools:
 
 ```sh
 make bump SHA=<c64tools commit sha>
-git add Formula/c64dev.rb
+git add Formula/c64dev.rb README.md docs/artists.md
 git commit -m 'c64dev: update release'
 git push
 ```
@@ -51,7 +51,9 @@ release's `SHA256SUMS` and bottle from the bucket, and refuses a bottle whose
 binary differs from the manifest.
 Its `release-metadata.json` supplies the macOS release for both the bottle tag
 and `depends_on macos`, and the full `macos_minimum` for the fatal runtime
-requirement. Homebrew checks the full host version before installation, including
+requirement and the minimum shown here and in the artist guide.
+`make test` checks that both docs match the formula.
+Homebrew checks the full host version before installation, including
 bottle pours, because its standard macOS dependency only expresses a major release.
 
 ## Uninstall
