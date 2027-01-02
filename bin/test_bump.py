@@ -60,9 +60,9 @@ class BumpTests(unittest.TestCase):
                 finally:
                     self.result = formula.read_text()
 
-    def published(self, bottle_bytes=BOTTLE, sums=SUMS, macos="tahoe"):
+    def published(self, bottle_bytes=BOTTLE, sums=SUMS, macos="tahoe", minimum="26.5.1"):
         return {BASE + "/SHA256SUMS": sums, f"{BASE}/c64dev-{VERSION}.arm64_{macos}.bottle.tar.gz": bottle_bytes,
-                BASE + "/release-metadata.json": json.dumps({"macos_release": macos}).encode()}
+                BASE + "/release-metadata.json": json.dumps({"macos_release": macos, "macos_minimum": minimum}).encode()}
 
     def test_bump_points_url_version_and_bottle_at_the_release(self):
         self.bump(self.published())
@@ -70,14 +70,16 @@ class BumpTests(unittest.TestCase):
         self.assertIn(f'version "{VERSION}"', self.result)
         self.assertIn(f'sha256 "{DIGEST}"', self.result)
         self.assertIn(f'root_url "{BASE}"', self.result)
+        self.assertIn('MINIMUM = "26.5.1".freeze', self.result)
         self.assertIn('sha256 cellar: :any_skip_relocation, arm64_tahoe: "'
                        + hashlib.sha256(BOTTLE).hexdigest() + '"', self.result)
 
     def test_alternate_major_updates_bottle_tag_and_minimum_together(self):
-        self.bump(self.published(macos="sequoia"))
+        self.bump(self.published(macos="sequoia", minimum="15.7.1"))
         self.assertIn('sha256 cellar: :any_skip_relocation, arm64_sequoia: "'
                       + hashlib.sha256(BOTTLE).hexdigest() + '"', self.result)
         self.assertIn('depends_on macos: :sequoia', self.result)
+        self.assertIn('MINIMUM = "15.7.1".freeze', self.result)
         self.assertNotIn('tahoe', self.result)
 
     def test_missing_metadata_refuses_before_writing(self):
@@ -87,10 +89,19 @@ class BumpTests(unittest.TestCase):
             self.bump(objects)
         self.assertEqual(self.result, self.original)
 
+    def test_invalid_full_minimum_refuses_before_writing(self):
+        for minimum in (None, 26, "26", "26.5", "26.5.1\n", "26.5.1\"", "26.5.1.0"):
+            with self.subTest(minimum=minimum):
+                with self.assertRaisesRegex(SystemExit, "release metadata"):
+                    self.bump(self.published(minimum=minimum))
+                self.assertEqual(self.result, self.original)
+
     def test_malformed_metadata_refuses_before_writing(self):
-        for data in (b"not json", b"[]", b"{}", b'{"macos_release": 26}',
-                     b'{"macos_release": "../tahoe"}', b'{"macos_release": "tahoe", "extra": 1}',
-                     b'{"macos_release": "sequoia", "macos_release": "tahoe"}'):
+        for data in (b"not json", b"[]", b"{}", b'{"macos_release": "tahoe"}',
+                     b'{"macos_release": 26, "macos_minimum": "26.5.1"}',
+                     b'{"macos_release": "../tahoe", "macos_minimum": "26.5.1"}',
+                     b'{"macos_release": "tahoe", "macos_minimum": "26.5.1", "extra": 1}',
+                     b'{"macos_release": "sequoia", "macos_release": "tahoe", "macos_minimum": "26.5.1"}'):
             with self.subTest(data=data):
                 objects = self.published()
                 objects[BASE + "/release-metadata.json"] = data

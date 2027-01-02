@@ -4,3 +4,4 @@ bump:
 
 test:
 	python3 -m unittest bin/test_bump.py
+	HOMEBREW_NO_AUTO_UPDATE=1 brew ruby bin/test_requirement.rb
