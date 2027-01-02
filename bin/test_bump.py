@@ -52,13 +52,20 @@ class BumpTests(unittest.TestCase):
             formula = Path(temporary) / "c64dev.rb"
             self.original = (Path(__file__).resolve().parents[1] / "Formula/c64dev.rb").read_text()
             formula.write_text(self.original)
+            docs = []
+            for name in ("README.md", "docs/artists.md"):
+                document = Path(temporary) / Path(name).name
+                document.write_text((Path(__file__).resolve().parents[1] / name).read_text())
+                docs.append(document)
             with patch.object(bump, "FORMULA_PATH", formula), \
+                    patch.object(bump, "DOC_PATHS", docs), \
                     patch.object(bump.subprocess, "check_output", side_effect=commit), \
                     patch.object(bump, "fetch", side_effect=fetch):
                 try:
                     bump.bump(sha)
                 finally:
                     self.result = formula.read_text()
+                    self.docs = [document.read_text() for document in docs]
 
     def published(self, bottle_bytes=BOTTLE, sums=SUMS, macos="tahoe", minimum="26.5.1"):
         return {BASE + "/SHA256SUMS": sums, f"{BASE}/c64dev-{VERSION}.arm64_{macos}.bottle.tar.gz": bottle_bytes,
@@ -81,6 +88,32 @@ class BumpTests(unittest.TestCase):
         self.assertIn('depends_on macos: :sequoia', self.result)
         self.assertIn('MINIMUM = "15.7.1".freeze', self.result)
         self.assertNotIn('tahoe', self.result)
+        for document in self.docs:
+            self.assertIn('<!-- macos-minimum -->15.7.1<!-- /macos-minimum -->', document)
+            self.assertNotIn('26.5.1', document)
+            self.assertNotIn('Tahoe', document)
+
+    def test_docs_check_detects_drift_in_each_document(self):
+        for name in ("README.md", "artists.md"):
+            with self.subTest(document=name), tempfile.TemporaryDirectory() as temporary:
+                formula = Path(temporary) / "c64dev.rb"
+                formula.write_text('  MINIMUM = "15.7.1".freeze\n')
+                docs = [Path(temporary) / filename for filename in ("README.md", "artists.md")]
+                for document in docs:
+                    document.write_text('macOS <!-- macos-minimum -->15.7.1<!-- /macos-minimum --> or newer')
+                with patch.object(bump, "FORMULA_PATH", formula), patch.object(bump, "DOC_PATHS", docs):
+                    bump.check_docs()
+                    stale = Path(temporary) / name
+                    stale.write_text(stale.read_text().replace('15.7.1', '26.5.1'))
+                    with self.assertRaisesRegex(SystemExit, name + '.*15.7.1'):
+                        bump.check_docs()
+
+    def test_doc_markers_must_be_unique_and_paired(self):
+        marker = '<!-- macos-minimum -->15.7.1<!-- /macos-minimum -->'
+        for text in ('macOS 15.7.1', marker * 2, marker + '<!-- macos-minimum -->',
+                     '<!-- /macos-minimum --><!-- macos-minimum -->'):
+            with self.subTest(text=text), self.assertRaisesRegex(SystemExit, 'README.md'):
+                bump.rewrite_doc(Path('README.md'), text, '26.5.1')
 
     def test_missing_metadata_refuses_before_writing(self):
         objects = self.published()

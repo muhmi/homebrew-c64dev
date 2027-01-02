@@ -8,7 +8,9 @@ import sys
 import tarfile
 from urllib.request import urlopen
 
-FORMULA_PATH = Path(__file__).resolve().parents[1] / "Formula/c64dev.rb"
+ROOT = Path(__file__).resolve().parents[1]
+FORMULA_PATH = ROOT / "Formula/c64dev.rb"
+DOC_PATHS = (ROOT / "README.md", ROOT / "docs/artists.md")
 BUCKET = "https://storage.googleapis.com/hordeumvulgare-c64/c64dev/"
 
 
@@ -52,6 +54,28 @@ def release_metadata(base):
     return metadata
 
 
+def rewrite_doc(path, text, minimum):
+    start, end = "<!-- macos-minimum -->", "<!-- /macos-minimum -->"
+    if text.count(start) != 1 or text.count(end) != 1 or text.index(start) > text.index(end):
+        raise SystemExit(f"bump: expected one macos-minimum marker pair in {path}")
+    before, rest = text.split(start)
+    _, after = rest.split(end)
+    return before + start + minimum + end + after
+
+
+def check_docs():
+    matches = re.findall(r'^  MINIMUM = "([0-9]+\.[0-9]+\.[0-9]+)"\.freeze$',
+                         FORMULA_PATH.read_text(), flags=re.M)
+    if len(matches) != 1:
+        raise SystemExit(f"bump: expected one full MINIMUM in {FORMULA_PATH}")
+    minimum = matches[0]
+    for path in DOC_PATHS:
+        text = path.read_text()
+        if rewrite_doc(path, text, minimum) != text:
+            raise SystemExit(f"bump: {path} minimum differs from formula MINIMUM {minimum}")
+    print(f"docs minimum matches formula: macOS {minimum}")
+
+
 def bump(sha):
     if not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise SystemExit(f"bump: {sha!r} is not a full lowercase commit sha")
@@ -85,11 +109,17 @@ def bump(sha):
         formula, count = re.subn(pattern, value, formula, flags=re.M)
         if count != 1:
             raise SystemExit(f"bump: expected one match of {pattern} in {FORMULA_PATH.name}")
+    docs = [(path, rewrite_doc(path, path.read_text(), metadata["macos_minimum"])) for path in DOC_PATHS]
     FORMULA_PATH.write_text(formula)
+    for path, text in docs:
+        path.write_text(text)
     print(f"c64dev {version} at {sha}")
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        raise SystemExit("usage: bump.py <c64tools commit sha>")
-    bump(sys.argv[1])
+        raise SystemExit("usage: bump.py <c64tools commit sha> | --check-docs")
+    if sys.argv[1] == "--check-docs":
+        check_docs()
+    else:
+        bump(sys.argv[1])
